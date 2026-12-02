@@ -54,6 +54,7 @@ Tam yığın: **Next.js (App Router) · Supabase (PostgreSQL) · Vercel**.
 | `npm run egit:no-show` | No-show modelini sentetik geçmişten eğitir → `lib/ai/model/no-show.json` |
 | `npm run test:triyaj` | Modül 2 testleri: DeepSeek yolu + kural ağı + route (8 doğrulama) |
 | `npm run test:randevu` | Modül 3 testleri: tahmin + overbooking + liste (8 doğrulama) |
+| `npm run test:sohbet` | Modül 4 testleri: sohbet akışı + cron teyiti + Evet/İptal (19 doğrulama) |
 
 ## Klasör yapısı
 
@@ -153,7 +154,11 @@ vercel               # veya GitHub'a push edip Vercel'e bağla
    (sıfırdan lojistik regresyon: `npm run egit:no-show` → AUC(test)=0.66,
    öğrenilen katsayılar üretici süreciyle uyumlu; %60+ riskli randevuda slot
    overbooking'e açılır [kapasite=2, esnek] — 8/8 test: `npm run test:randevu`)
-5. Modül 4 — chatbot arayüzü + teyit akışı
+5. ✅ **Modül 4** — Chatbot & teyit akışı çalışıyor
+   (sohbet içinden triyaj → slot önerisi → randevu; her adım `sohbet_mesajlari`'na
+   günlüklenir; `cron/hatirlatma` 24 saat önce tercih edilen kanala teyit
+   bildirimi + tekrar engeli; "Evet/İptal" yanıtları randevu durumunu anında
+   günceller — 19/19 test: `npm run test:sohbet`)
 6. Modül 5 — iptal → yedek doldurma motoru
 7. Modül 6 — panel grafikleri
 
