@@ -2,10 +2,9 @@
 // MODÜL 2 — Akıllı Semptom Analizi ve Poliklinik Yönlendirme (AI Triyaj)
 //
 // Plan:
-//   1. v1 "kural tabanlı": anahtar kelime sözlüğü ile branş eşleştirme
-//      (göğüs/sıkışma/kararma → Kardiyoloji, vurma/baş ağrısı → Nöroloji...)
-//      + acil kalıpları ("şiddetli göğüs ağrısı", "sol kolum uyuştu") → 'acil'
-//   2. v2 (opsiyonel): LLM API'siyle sınıflandırma veya küçük bir TF-IDF modeli
+//   1. v1 "kural tabanlı": anahtar kelime sözlüğü ile hızlı eşleştirme (0 API maliyeti)
+//   2. v2 (birincil): DeepSeek-V4.1-Flash ile sınıflandırma — lib/ai/deepseek.ts
+//      (JSON modu, effort:"low"); kural tabanlı sürüm yanına güvenlik ağı olarak kalır
 //   3. Sonuç her çağrıda semptom_analizleri tablosuna kaydedilir (denetim için)
 // ─────────────────────────────────────────────────────────────────────────────
 

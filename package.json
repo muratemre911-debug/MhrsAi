@@ -6,11 +6,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "db:kur": "tsx scripts/veritabani-kur.ts",
+    "db:sifirla": "tsx scripts/veritabani-kur.ts --sifirla",
     "sentetik": "tsx scripts/sentetik-veri-uret.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
+    "@types/pg": "^8.23.1",
+    "dotenv": "^18.0.10",
     "next": "^16.0.0",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

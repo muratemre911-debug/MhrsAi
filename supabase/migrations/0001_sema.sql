@@ -332,7 +332,7 @@ CREATE POLICY demo_erisim_hastalar          ON hastalar           FOR ALL TO ano
 CREATE POLICY demo_erisim_randevu_slotlari  ON randevu_slotlari   FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY demo_erisim_randevular        ON randevular         FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY demo_erisim_yedek_liste       ON yedek_liste        FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY demo_erisim_septom_analizleri ON semptom_analizleri FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+CREATE POLICY demo_erisim_semptom_analizleri ON semptom_analizleri FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY demo_erisim_bildirimler      ON bildirimler        FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 CREATE POLICY demo_erisim_sohbet_mesajlari  ON sohbet_mesajlari   FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 

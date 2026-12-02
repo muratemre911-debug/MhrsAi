@@ -22,17 +22,35 @@ Tam yığın: **Next.js (App Router) · Supabase (PostgreSQL) · Vercel**.
 ## Kurulum (adım adım)
 
 1. **Supabase projesi oluştur** → [supabase.com/dashboard](https://supabase.com/dashboard)
-2. **Şemayı çalıştır:** SQL Editor → New query →
-   `supabase/migrations/0001_sema.sql` içeriğini yapıştır → **Run**
-3. **Örnek verileri çalıştır:** aynı şekilde
-   `supabase/migrations/0002_ornek_veriler.sql` → **Run**
-4. **Ortam değişkenleri:** `.env.local.example` dosyasını `.env.local` olarak
+2. **Ortam değişkenleri:** `.env.local.example` dosyasını `.env.local` olarak
    kopyala, Project Settings → API bölümündeki anahtarları doldur.
-5. **Bağımlılıklar ve geliştirme sunucusu:**
+3. **Şemayı kur** — üç yoldan biri:
+   - **A (önerilen, tam otomatik):** hesabında Access Token oluştur
+     (`dashboard/account/tokens`) → `.env.local`'a `SUPABASE_ACCESS_TOKEN=sbp_...`
+     ekle → `npm run db:kur` → betik HTTPS üzerinden şemayı kurar.
+   - **B (el ile):** Supabase → SQL Editor → `supabase/migrations/0001_sema.sql`
+     içeriğini yapıştır → Run. (İstersen `0002_ornek_veriler.sql`'i de
+     çalıştırabilirsin ama aşağıdaki üretici zaten daha kapsamlı veri atıyor.)
+   - **C:** ağın 5432'ye izin veriyorsa `DATABASE_URL` ile `npm run db:kur`.
+     > Not: birçok ağ 5432'yi içerik düzeyinde engeller (TCP açılır, protokol
+     > yanıtlanmaz) — böylesi ağlarda A veya B yolunu kullan.
+4. **Sentetik veriyi üret:**
    ```bash
    npm install
-   npm run dev        # http://localhost:3000
+   npm run sentetik            # 2000 hasta (varsayılan)
+   npm run sentetik -- 500     # hızlı deneme
    ```
+   Betik REST (HTTPS) üzerinden çalışır → her ağta çalışır. Ahmet Yılmaz
+   senaryosunu her koşulda birebir üretir ve sonunda tablo sayılarını raporlar.
+5. **Geliştirme sunucusu:** `npm run dev` → http://localhost:3000
+
+### Betikler
+
+| Komut | Görevi |
+|---|---|
+| `npm run db:kur` | Şemayı kurar (yoksa) — Management API veya doğrudan Postgres |
+| `npm run db:sifirla` | Şemayı **siler** ve sıfırdan kurar |
+| `npm run sentetik` | Tüm sentetik veriyi yeniden üretir (eskiyi siler) |
 
 ## Klasör yapısı
 
@@ -121,10 +139,20 @@ vercel               # veya GitHub'a push edip Vercel'e bağla
 
 ## Geliştirme sırası
 
-1. ✅ **Modül 1a** — veritabanı şeması + proje iskeleti (bu depo hali)
-2. ⏳ **Modül 1b** — sentetik veri üretici (`npm run sentetik`)
-3. Modül 2 — kural tabanlı triyaj → `lib/ai/triyaj.ts`
+1. ✅ **Modül 1a** — veritabanı şeması + proje iskeleti
+2. 🔜 **Modül 1b** — sentetik veri üretici: `npm run sentetik`
+   (2000 hasta + 12 aylık no-show etiketli geçmiş + 21 günlük slot ızgarası)
+3. Modül 2 — kural tabanlı + DeepSeek-V4.1-Flash triyaj → `lib/ai/triyaj.ts`
 4. Modül 3 — no-show modeli + esnek slot atama
 5. Modül 4 — chatbot arayüzü + teyit akışı
 6. Modül 5 — iptal → yedek doldurma motoru
 7. Modül 6 — panel grafikleri
+
+## AI sağlayıcı: DeepSeek
+
+Doğrulanan model **DeepSeek-V4.1-Flash** (`deepseek-flash`):
+- 1M bağlam penceresi, metin+görsel girdi
+- JSON modu (`response_format`) → triyaj çıktısı yapılandırılmış
+- "reasoning" modeli → hız için `effort:"low"` kullanılıyor (bkz. `lib/ai/deepseek.ts`)
+- Yanıtın `content` alanı okunur; `reasoning_content` bütçeyi tükettiğinde
+  `max_tokens` artırılmalı (öntanımlı 1500)
