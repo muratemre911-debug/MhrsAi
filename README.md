@@ -51,6 +51,7 @@ Tam yığın: **Next.js (App Router) · Supabase (PostgreSQL) · Vercel**.
 | `npm run db:kur` | Şemayı kurar (yoksa) — Management API veya doğrudan Postgres |
 | `npm run db:sifirla` | Şemayı **siler** ve sıfırdan kurar |
 | `npm run sentetik` | Tüm sentetik veriyi yeniden üretir (eskiyi siler) |
+| `npm run test:triyaj` | Modül 2 testleri: DeepSeek yolu + kural ağı + route (8 doğrulama) |
 
 ## Klasör yapısı
 
@@ -143,7 +144,9 @@ vercel               # veya GitHub'a push edip Vercel'e bağla
 2. ✅ **Modül 1b** — sentetik veri üretici: `npm run sentetik`
    (yüklü: 2002 hasta, 8.765 randevu [1.488 no-show etiketli], 21.907 slot,
    136 yedek liste kaydı, 373 triyaj analizi, 544 bildirim, 100 sohbet kaydı)
-3. Modül 2 — kural tabanlı + DeepSeek-V4.1-Flash triyaj → `lib/ai/triyaj.ts`
+3. ✅ **Modül 2** — AI triyaj: `POST /api/triyaj` çalışıyor
+   (DeepSeek-V4.1-Flash JSON modu + kural tabanlı güvenlik ağı; acil tespit,
+   acil_uyari bildirimi, 7 günlük boş kapasite raporu — 8/8 test: `npm run test:triyaj`)
 4. Modül 3 — no-show modeli + esnek slot atama
 5. Modül 4 — chatbot arayüzü + teyit akışı
 6. Modül 5 — iptal → yedek doldurma motoru

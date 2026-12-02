@@ -8,11 +8,8 @@
 //   'yedek_teklifi' bildirimi gönder (cron/yedek-doldur da aynı mantığı tarar).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function PATCH(
-  _istek: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const { id } = await params;
+export async function PATCH(_istek: Request, ctx: RouteContext<"/api/randevu/[id]">) {
+  const { id } = await ctx.params;
   return Response.json(
     { hata: "Henüz uygulanmadı", modul: `Randevu güncelleme (id=${id})` },
     { status: 501 },

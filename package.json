@@ -8,7 +8,8 @@
     "start": "next start",
     "db:kur": "tsx scripts/veritabani-kur.ts",
     "db:sifirla": "tsx scripts/veritabani-kur.ts --sifirla",
-    "sentetik": "tsx scripts/sentetik-veri-uret.ts"
+    "sentetik": "tsx scripts/sentetik-veri-uret.ts",
+    "test:triyaj": "tsx scripts/triyaj-test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

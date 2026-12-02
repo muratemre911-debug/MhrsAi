@@ -27,6 +27,8 @@ export interface DeepseekSecenekler {
   effort?: "low" | "high" | "max";
   maxTokens?: number;
   sicaklik?: number;
+  /** isteğin toplam süre sınırı (ms) — öntanımlı 20000 */
+  zamanAsimiMs?: number;
 }
 
 export async function deepseekSohbet(
@@ -53,6 +55,7 @@ export async function deepseekSohbet(
         ? { response_format: { type: "json_object" } }
         : {}),
     }),
+    signal: AbortSignal.timeout(secenekler.zamanAsimiMs ?? 20_000),
   });
 
   if (!yanit.ok) {

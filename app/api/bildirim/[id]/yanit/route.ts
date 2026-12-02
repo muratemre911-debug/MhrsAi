@@ -7,11 +7,8 @@
 //   IPTAL → randevu.durum='iptal' + Modül 5 yedek doldurma motorunu tetikle
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function POST(
-  _istek: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const { id } = await params;
+export async function POST(_istek: Request, ctx: RouteContext<"/api/bildirim/[id]/yanit">) {
+  const { id } = await ctx.params;
   return Response.json(
     { hata: "Henüz uygulanmadı", modul: `Bildirim yanıtı (id=${id})` },
     { status: 501 },
