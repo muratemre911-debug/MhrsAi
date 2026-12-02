@@ -956,6 +956,7 @@ async function main() {
       onerilen_brans_id: bransIds[bransIdx], aciliyet,
       guven_skoru: yuvarla4(0.6 + rasgele() * 0.35),
       model_adi: "sentetik_v1",
+      olusturuldu: isoSaat(-tamSayi(0, 14), tamSayi(9, 21) * 60),
     });
   }
   // Bağlantılı acil analizler + acil uyarı bildirimleri (Modül 2 demosu)
@@ -972,6 +973,7 @@ async function main() {
       onerilen_brans_id: bransIds[0], aciliyet: "acil",
       guven_skoru: yuvarla4(0.88 + rasgele() * 0.1),
       model_adi: "sentetik_v1",
+      olusturuldu: isoSaat(0, 15 * 60 + 50),
     });
   }
   const analizIds = await ekle("semptom_analizleri", analizSatirlari);

@@ -140,8 +140,9 @@ vercel               # veya GitHub'a push edip Vercel'e bağla
 ## Geliştirme sırası
 
 1. ✅ **Modül 1a** — veritabanı şeması + proje iskeleti
-2. 🔜 **Modül 1b** — sentetik veri üretici: `npm run sentetik`
-   (2000 hasta + 12 aylık no-show etiketli geçmiş + 21 günlük slot ızgarası)
+2. ✅ **Modül 1b** — sentetik veri üretici: `npm run sentetik`
+   (yüklü: 2002 hasta, 8.765 randevu [1.488 no-show etiketli], 21.907 slot,
+   136 yedek liste kaydı, 373 triyaj analizi, 544 bildirim, 100 sohbet kaydı)
 3. Modül 2 — kural tabanlı + DeepSeek-V4.1-Flash triyaj → `lib/ai/triyaj.ts`
 4. Modül 3 — no-show modeli + esnek slot atama
 5. Modül 4 — chatbot arayüzü + teyit akışı
