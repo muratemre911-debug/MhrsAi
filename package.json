@@ -12,7 +12,8 @@
     "egit:no-show": "tsx scripts/no-show-egit.ts",
     "test:triyaj": "tsx scripts/triyaj-test.ts",
     "test:randevu": "tsx scripts/randevu-test.ts",
-    "test:sohbet": "tsx scripts/sohbet-akisi-test.ts"
+    "test:sohbet": "tsx scripts/sohbet-akisi-test.ts",
+    "test:yedek": "tsx scripts/yedek-test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

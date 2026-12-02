@@ -48,13 +48,14 @@ Tam yığın: **Next.js (App Router) · Supabase (PostgreSQL) · Vercel**.
 
 | Komut | Görevi |
 |---|---|
-| `npm run db:kur` | Şemayı kurar (yoksa) — Management API veya doğrudan Postgres |
+| `npm run db:kur` | Şemayı kurar (yoksa) + bekleyen geçişleri (0003+) otomatik uygular |
 | `npm run db:sifirla` | Şemayı **siler** ve sıfırdan kurar |
 | `npm run sentetik` | Tüm sentetik veriyi yeniden üretir (eskiyi siler) |
 | `npm run egit:no-show` | No-show modelini sentetik geçmişten eğitir → `lib/ai/model/no-show.json` |
 | `npm run test:triyaj` | Modül 2 testleri: DeepSeek yolu + kural ağı + route (8 doğrulama) |
 | `npm run test:randevu` | Modül 3 testleri: tahmin + overbooking + liste (8 doğrulama) |
 | `npm run test:sohbet` | Modül 4 testleri: sohbet akışı + cron teyiti + Evet/İptal (19 doğrulama) |
+| `npm run test:yedek` | Modül 5 testleri: iptal → sıralı teklif → ilk onay kazanan (21 doğrulama) |
 
 ## Klasör yapısı
 
@@ -159,7 +160,11 @@ vercel               # veya GitHub'a push edip Vercel'e bağla
    günlüklenir; `cron/hatirlatma` 24 saat önce tercih edilen kanala teyit
    bildirimi + tekrar engeli; "Evet/İptal" yanıtları randevu durumunu anında
    günceller — 19/19 test: `npm run test:sohbet`)
-6. Modül 5 — iptal → yedek doldurma motoru
+6. ✅ **Modül 5** — Yedek doldurma motoru çalışıyor
+   (PATCH /api/randevu/[id] iptali ANINDA tetikler; adaylar aciliyet → konum →
+   FIFO ile sıralanır, ilk onaylayana randevu atanır ['yedek_sistem' kaynağı —
+   Modül 6 metriği beslenir]; ret eden sıraya geri döner; cron güvenlik ağı —
+   21/21 test: `npm run test:yedek`)
 7. Modül 6 — panel grafikleri
 
 ## AI sağlayıcı: DeepSeek

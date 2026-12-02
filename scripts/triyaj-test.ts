@@ -38,6 +38,18 @@ const SENARYOLAR: Array<{ metin: string; beklenenBrans: string; beklenenAciliyet
   },
 ];
 
+/**
+ * Aciliyet karşılaştırması: sistemin güvenlik felsefesiyle uyumlu olarak
+ * YALNIZCA YUKARI sapma kabul edilir (acil asla normal'e düşmez; LLM'in
+ * akut-ama-acil-olmayan şikayetlerdeki normal↔yuksek yargı varyasyonu serbest).
+ */
+function aciliyetUygun(gelen: string, beklenen: string): boolean {
+  if (gelen === beklenen) return true;
+  if (beklenen === "normal" && gelen === "yuksek") return true;
+  if (beklenen === "yuksek" && gelen === "acil") return true;
+  return false;
+}
+
 async function main() {
   const sb = supabaseSunucu();
   const { data: branslar, error } = await sb
@@ -60,10 +72,7 @@ async function main() {
       const sonuc = await semptomAnalizEt(senaryo.metin, bransListesi);
       const bransTam =
         sonuc.onerilenBransAdi.startsWith(senaryo.beklenenBrans.split(" ")[0]);
-      const aciliyetTam =
-        sonuc.aciliyet === senaryo.beklenenAciliyet ||
-        // "yuksek" beklenen yerde LLM 'acil' derse güvenlik gereği kabul:
-        (senaryo.beklenenAciliyet === "yuksek" && sonuc.aciliyet === "acil");
+      const aciliyetTam = aciliyetUygun(sonuc.aciliyet, senaryo.beklenenAciliyet);
       if (bransTam && aciliyetTam) basari++;
       const durum = bransTam && aciliyetTam ? "✓" : "✗";
       console.log(

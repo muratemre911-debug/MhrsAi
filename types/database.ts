@@ -458,6 +458,7 @@ export type Database = {
           tur: BildirimTuru;
           mesaj_metni: string;
           ilgili_randevu_id: number | null;
+          ilgili_slot_id: number | null;
           yanit: string | null;
           gonderim_zamani: string;
           yanit_zamani: string | null;
@@ -469,6 +470,7 @@ export type Database = {
           tur?: BildirimTuru;
           mesaj_metni: string;
           ilgili_randevu_id?: number | null;
+          ilgili_slot_id?: number | null;
           yanit?: string | null;
           gonderim_zamani?: string;
           yanit_zamani?: string | null;
@@ -480,6 +482,7 @@ export type Database = {
           tur?: BildirimTuru;
           mesaj_metni?: string;
           ilgili_randevu_id?: number | null;
+          ilgili_slot_id?: number | null;
           yanit?: string | null;
           gonderim_zamani?: string;
           yanit_zamani?: string | null;
@@ -497,6 +500,13 @@ export type Database = {
             columns: ["ilgili_randevu_id"];
             isOneToOne: false;
             referencedRelation: "randevular";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bildirimler_ilgili_slot_id_fkey";
+            columns: ["ilgili_slot_id"];
+            isOneToOne: false;
+            referencedRelation: "randevu_slotlari";
             referencedColumns: ["id"];
           },
         ];

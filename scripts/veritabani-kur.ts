@@ -30,6 +30,38 @@ const KOK_DIZIN = path.resolve(
 
 const SEMA_DOSYASI = path.join(KOK_DIZIN, "supabase/migrations/0001_sema.sql");
 
+interface Gecis {
+  dosya: string;
+  hazirMiSql: string;
+  aciklama: string;
+}
+
+/** 0001 sonrası ek geçişler — her biri varlık kontrolüyle bir kez uygulanır. */
+const GECISLER: Gecis[] = [
+  {
+    dosya: "0003_bildirim_slot_kolonu.sql",
+    hazirMiSql:
+      "SELECT 1 AS var FROM information_schema.columns WHERE table_schema='public' AND table_name='bildirimler' AND column_name='ilgili_slot_id' LIMIT 1",
+    aciklama: "bildirimler.ilgili_slot_id (Modül 5: yedek teklifi ↔ slot)",
+  },
+];
+
+async function gecisleriUygula(
+  sorgu: (sql: string) => Promise<unknown[]>,
+): Promise<void> {
+  for (const gecis of GECISLER) {
+    const kuruluMu = await sorgu(gecis.hazirMiSql);
+    if (kuruluMu.length > 0) continue;
+    console.log(`⏳ ${gecis.dosya} uygulanıyor — ${gecis.aciklama}...`);
+    const sql = readFileSync(
+      path.join(KOK_DIZIN, "supabase/migrations", gecis.dosya),
+      "utf8",
+    );
+    await sorgu(sql);
+    console.log(`✅ ${gecis.dosya} uygulandı`);
+  }
+}
+
 function projeKimligi(): string {
   return (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "")
     .replace(/^https:\/\//, "")
@@ -106,6 +138,7 @@ async function main() {
 
     if (kontrol.length > 0 && !SIFIRLA) {
       console.log("ℹ️  Şema zaten kurulu — atlanıyor.");
+      await gecisleriUygula(sorgu);
       console.log("   Sıfırdan kurmak isterseniz: npm run db:sifirla");
       return;
     }
@@ -121,6 +154,9 @@ async function main() {
     console.log("⏳ 0001_sema.sql çalıştırılıyor (tablolar, FK'lar, trigger, RLS)...");
     const sql = readFileSync(SEMA_DOSYASI, "utf8");
     await sorgu(sql);
+
+    // Ek geçişler (yeni kolonlar vb.) — varlık kontrolüyle uygulanır
+    await gecisleriUygula(sorgu);
 
     const tablolar = await sorgu(
       "SELECT tablename AS tablo FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
