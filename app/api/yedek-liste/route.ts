@@ -1,16 +1,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // MODÜL 5 — Yedek Liste
-// POST /api/yedek-liste   { hastaId, bransId, hastaneId?, aciliyet?, sikayet? }
-//   → Randevu bulunamayan hastayı sıraya yazar. Aynı branşta zaten aktif
-//     yedek kaydı varsa 409 (veritabanındaki kısmi-unique indeks de korur).
-// GET  /api/yedek-liste?bransId=11   → branşın aktif sırası (analitik görünüm)
-//   Sıralama: aciliyet (acil>yuksek>normal) → kayıt zamanı (FIFO)
+// POST /api/yedek-liste   { bransId, hastaneId?, aciliyet?, sikayet? }  [OTURUM]
+//   → Giriş yapmış hastayı sıraya yazar (hasta_id oturumdan; mükerrer → 409)
+// GET  /api/yedek-liste?bransId=11   [MAKİNE ANAHTARI / PERSONEL]
+//   → Branşın aktif sırası (hasta adları içerir → personel/webhook görünümü;
+//      Authorization: Bearer CRON_SECRET gerekir)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { oturum, makineSifresiDogrula } from "@/lib/oturum";
 
 interface KayitGovdesi {
-  hastaId?: number;
   bransId?: number;
   hastaneId?: number;
   aciliyet?: string;
@@ -18,6 +18,14 @@ interface KayitGovdesi {
 }
 
 export async function POST(istek: Request) {
+  const { aktifHasta } = await oturum(istek);
+  if (!aktifHasta) {
+    return Response.json(
+      { hata: "Yedek listeye kaydolmak için giriş yapmalısınız (/giris)." },
+      { status: 401 },
+    );
+  }
+
   let govde: KayitGovdesi;
   try {
     govde = (await istek.json()) as KayitGovdesi;
@@ -25,17 +33,17 @@ export async function POST(istek: Request) {
     return Response.json({ hata: "Geçersiz JSON gövde" }, { status: 400 });
   }
 
-  const hastaId = Number(govde.hastaId);
   const bransId = Number(govde.bransId);
   const hastaneId = Number(govde.hastaneId) || null;
   const aciliyet =
     govde.aciliyet === "yuksek" || govde.aciliyet === "acil" ? govde.aciliyet : "normal";
 
-  if (!Number.isInteger(hastaId) || hastaId <= 0 || !Number.isInteger(bransId) || bransId <= 0) {
-    return Response.json({ hata: "Geçerli hastaId ve bransId gerekli." }, { status: 400 });
+  if (!Number.isInteger(bransId) || bransId <= 0) {
+    return Response.json({ hata: "Geçerli bir bransId gerekli." }, { status: 400 });
   }
 
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
+  const hastaId = aktifHasta.id;
 
   // Aynı branşta aktif yedeği var mı?
   const { count: aktifKayit } = await sb
@@ -68,7 +76,7 @@ export async function POST(istek: Request) {
   if (error || !data || data.length === 0) {
     const mesaj = error?.message ?? "Yedek kaydı oluşturulamadı.";
     return Response.json(
-      { hata: mesaj.includes("foreign key") ? "Hasta veya branş bulunamadı." : mesaj },
+      { hata: mesaj.includes("foreign key") ? "Branş bulunamadı." : mesaj },
       { status: mesaj.includes("foreign key") ? 404 : 500 },
     );
   }
@@ -97,12 +105,17 @@ interface ListeSatiri {
 const ACILYET_SIRASI: Record<string, number> = { acil: 3, yuksek: 2, normal: 1 };
 
 export async function GET(istek: Request) {
+  // Personel/webhook görünümü — makine anahtarı zorunlu
+  if (!makineSifresiDogrula(istek)) {
+    return Response.json({ hata: "Bu görünüm için makine anahtarı gerekir." }, { status: 401 });
+  }
+
   const bransId = Number(new URL(istek.url).searchParams.get("bransId"));
   if (!Number.isInteger(bransId) || bransId <= 0) {
     return Response.json({ hata: "Geçerli bir bransId gerekli." }, { status: 400 });
   }
 
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
   const { data, error } = await sb
     .from("yedek_liste")
     .select(

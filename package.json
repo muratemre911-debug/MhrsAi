@@ -14,9 +14,11 @@
     "test:randevu": "tsx scripts/randevu-test.ts",
     "test:sohbet": "tsx scripts/sohbet-akisi-test.ts",
     "test:yedek": "tsx scripts/yedek-test.ts",
-    "test:panel": "tsx scripts/panel-test.ts"
+    "test:panel": "tsx scripts/panel-test.ts",
+    "demo-hesaplar": "tsx scripts/demo-hesaplari.ts"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "@types/pg": "^8.23.1",
     "dotenv": "^18.0.10",

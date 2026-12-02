@@ -1,16 +1,15 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// RANDEVU İPTAL — Modül 5'in tetik noktası
-// PATCH /api/randevu/[id]   { "durum": "iptal", "nedeni": "..." }  (nedeni opsiyonel)
+// RANDEVU İPTAL — Modül 5'in tetik noktası (oturum sahibi)
+// PATCH /api/randevu/[id]   { "durum": "iptal", "nedeni"?: string }
 //
-// İptal anında yedek doldurma motoru DEVREYE girer: boşalan slot için
-// yedek_liste'de aciliyet → konum → FIFO sıralı ilk N hastaya teklif bildirimi.
-// (cron/yedek-doldur aynı motoru zamanlamış olaylar için güvenlik ağı olarak koşar)
-//
-// NOT: Demo amaçlı kimlik doğrulama yok; üretimde bu uç yalnız randevunun
-// sahibi (auth) veya sağlık personeli tarafından çağrılabilir olur.
+// Yetkilendirme: randevu OTURUM SAHİBİNE ait olmalı (route admin ile
+// doğrular); sağlık personeli/iç işlemler için makine yolu (CRON_SECRET)
+// ayrıca kabul edilir (yedek motoru, kanal webhook'ları).
+// İptal anında yedek doldurma motoru DEVREYE girer.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { oturum, makineSifresiDogrula } from "@/lib/oturum";
 import { yedekDoldur } from "@/lib/yedek-doldur";
 
 interface IptalGovdesi {
@@ -29,26 +28,40 @@ export async function PATCH(istek: Request, ctx: RouteContext<"/api/randevu/[id]
   try {
     govde = (await istek.json()) as IptalGovdesi;
   } catch {
-    // gövde opsiyonel — boş gövdeyle iptal kabul edilir
+    // gövde opsiyonel
   }
   if (govde.durum !== undefined && govde.durum !== "iptal") {
     return Response.json({ hata: "Bu uç yalnız 'iptal' durumunu destekler." }, { status: 400 });
   }
 
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
 
   // Randevu + slot bilgisi
   const { data: randevular } = await sb
     .from("randevular")
-    .select(`id, durum, slot_id, randevu_slotlari!inner(baslangic_zamani)`)
+    .select(`id, durum, hasta_id, slot_id, randevu_slotlari!inner(baslangic_zamani)`)
     .eq("id", randevuId)
     .limit(1);
   const randevu = (randevular ?? [])[0] as
-    | { id: number; durum: string; slot_id: number; randevu_slotlari: { baslangic_zamani: string } }
+    | {
+        id: number;
+        durum: string;
+        hasta_id: number;
+        slot_id: number;
+        randevu_slotlari: { baslangic_zamani: string };
+      }
     | undefined;
   if (!randevu) {
     return Response.json({ hata: "Randevu bulunamadı." }, { status: 404 });
   }
+
+  // Yetkilendirme: oturum sahibi VEYA makine yolu
+  const { aktifHasta } = await oturum(istek);
+  const makine = makineSifresiDogrula(istek);
+  if (!makine && aktifHasta?.id !== randevu.hasta_id) {
+    return Response.json({ hata: "Bu randevuyu iptal yetkiniz yok." }, { status: 403 });
+  }
+
   if (randevu.durum !== "aktif" && randevu.durum !== "onaylandi") {
     return Response.json(
       { hata: `Randevu zaten '${randevu.durum}' durumunda — iptal edilemez.` },

@@ -9,7 +9,7 @@
  * metrikleri (lib/ai/model/no-show.json) + canlı triyaj/bildirim kayıtları.
  * ─────────────────────────────────────────────────────────────────────────────
  */
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
   MODEL_METRIKLERI,
   MODEL_SURUMU,
@@ -66,7 +66,9 @@ export interface IstatistikPaketi {
 }
 
 export async function istatistikTopla(): Promise<IstatistikPaketi> {
-  const sb = supabaseSunucu();
+  // Toplamsal, kimlik içermeyen metrikler — sunucu kodu service-role ile okur
+  // (RLS sıkılaştırması sonrası anon yalnız referans veri görür)
+  const sb = supabaseAdmin();
 
   // ── Sayımlar (paralel) ─────────────────────────────────────────────────────
   const sayimlar = await Promise.all([

@@ -1,12 +1,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// BOŞ SLOT SORGUSU — chatbot akışının "randevu önerme" adımı (Modül 3/4)
+// BOŞ SLOT SORGUSU — chatbot akışının "randevu önerme" adımı
 // GET /api/musait-slotlar?bransId=11&hastaneId=&adet=5&gunSayisi=7
 //
-// Kalan kapasite = slot.kapasite − (aktif|onaylandi randevular)
-// → overbooking'e açılmış (kapasite=2) slotlar da listelenir.
+// Not: doluluk sayımı ÇAPRAŞIR hasta verisi okuduğundan (RLS kısıtlı) bu uç
+// service-role ile çalışır; dönen veri yalnız referans + doluluk toplamıdır.
+// Kalan kapasite = slot.kapasite − (aktif|onaylandi randevular).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 interface SlotSatiri {
   id: number;
@@ -27,7 +28,7 @@ export async function GET(istek: Request) {
   const adet = Math.min(Math.max(Number(params.get("adet")) || 5, 1), 20);
   const gunSayisi = Math.min(Math.max(Number(params.get("gunSayisi")) || 7, 1), 21);
 
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
 
   // 1. Branşın poliklinikleri (hastane filtresi opsiyonel)
   let polSorgusu = sb

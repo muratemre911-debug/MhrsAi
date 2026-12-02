@@ -44,6 +44,12 @@ const GECISLER: Gecis[] = [
       "SELECT 1 AS var FROM information_schema.columns WHERE table_schema='public' AND table_name='bildirimler' AND column_name='ilgili_slot_id' LIMIT 1",
     aciklama: "bildirimler.ilgili_slot_id (Modül 5: yedek teklifi ↔ slot)",
   },
+  {
+    dosya: "0004_auth_rls.sql",
+    hazirMiSql:
+      "SELECT 1 AS var FROM information_schema.columns WHERE table_schema='public' AND table_name='hastalar' AND column_name='auth_user_id' LIMIT 1",
+    aciklama: "hastalar.auth_user_id + RLS sıkılaştırma (gerçek kimlik doğrulama)",
+  },
 ];
 
 async function gecisleriUygula(

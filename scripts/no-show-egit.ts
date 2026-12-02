@@ -21,7 +21,7 @@ config({ path: ".env.local" });
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
   OZELLIK_ADLARI,
   ozellikVektoru,
@@ -72,7 +72,8 @@ const dot = (a: number[], b: number[]) => a.reduce((t, v, i) => t + v * b[i], 0)
 // yazdığından id sırası = zaman sırasıdır.
 
 async function veriGetir(): Promise<Ornek[]> {
-  const sb = supabaseSunucu();
+  // Eğitim betiği çapraz hasta verisi okur → service-role (RLS sıkılaştırması sonrası zorunlu)
+  const sb = supabaseAdmin();
   const PARCA = 1000;
   let baslangic = 0;
 
@@ -231,6 +232,14 @@ async function main() {
 
   const tumu = await veriGetir();
   console.log(`📚 Veri: ${tumu.length} örnek (gelmedi=${tumu.filter(o => o.y === 1).length}, tamamlandi=${tumu.filter(o => o.y === 0).length})`);
+
+  // Güvenlik eşiği: küçük/bozuk veriyle mevcut modelin üzerine yazmayalım
+  const MIN_ORNEK = 1000;
+  if (tumu.length < MIN_ORNEK) {
+    throw new Error(
+      `Eğitim verisi yetersiz (${tumu.length} < ${MIN_ORNEK}) — önce: npm run sentetik. Mevcut model korunuyor.`,
+    );
+  };
 
   // Tohumlu bölünme: %80 eğitim / %20 test
   const rasgele = mulberry32(TOHUM);

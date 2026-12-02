@@ -19,12 +19,13 @@ import {
   GET as randevuGet,
   POST as randevuPost,
 } from "@/app/api/randevu/route";
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { girisTokeni, oturumBasliklari, DEMO_PAROLA } from "./test-yardimcisi";
 
-function istekYap(url: string, govde: object): Request {
+function istekYap(url: string, govde: object, ekBasliklar: Record<string, string> = {}): Request {
   return new Request(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...ekBasliklar },
     body: JSON.stringify(govde),
   });
 }
@@ -36,7 +37,7 @@ interface SlotAdayi {
 }
 
 async function main() {
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
   let basari = 0;
   let toplam = 0;
   const kontrol = (kosul: boolean, etiket: string, ek = "") => {
@@ -106,19 +107,27 @@ async function main() {
     .select("hasta_id, ad_soyad, gelmeme_sayisi, iptal_sayisi")
     .gte("gelmeme_sayisi", 4)
     .order("gelmeme_sayisi", { ascending: false })
-    .limit(5);
-  const riskli = riskliler?.[0];
-  if (!riskli) throw new Error("≥4 no-show'lu hasta bulunamadı (npm run sentetik)");
+    .limit(20);
+  // Yalnız bağlantısız (auth'suz) hastalar — geçici hesap bağlanacak
+  const { data: baglanmamis } = await sb
+    .from("hastalar")
+    .select("id")
+    .is("auth_user_id", null)
+    .limit(2000);
+  const baglanmamisIdler = new Set((baglanmamis ?? []).map((h) => h.id));
+  const riskli = (riskliler ?? []).find((r) => baglanmamisIdler.has(r.hasta_id));
+  if (!riskli) throw new Error("≥4 no-show'lu bağlantısız hasta bulunamadı (npm run sentetik)");
   console.log(`Hazır: Ahmet id=${ahmetId} · riskli hasta: ${riskli.ad_soyad} (gelmedi=${riskli.gelmeme_sayisi}, iptal=${riskli.iptal_sayisi})`);
 
   // ── 1. Ahmet: yağmurlu gün ──
-  console.log("\n── Ahmet (3 no-show) · yağmurlu gün ──");
+  console.log("\n── Ahmet (3 no-show) · yağmurlu gün [oturumlu] ──");
+  const ahmetTokeni = await girisTokeni("ahmet@mhrs-demo.local", DEMO_PAROLA);
   const yanit1 = await randevuPost(
-    istekYap("http://localhost/api/randevu", {
-      hastaId: ahmetId,
-      slotId: ahmetSlot.id,
-      havaDurumu: "Yağmurlu",
-    }),
+    istekYap(
+      "http://localhost/api/randevu",
+      { slotId: ahmetSlot.id, havaDurumu: "Yağmurlu" }, // hastaId oturumdan gelir
+      oturumBasliklari(ahmetTokeni),
+    ),
   );
   const v1 = (await yanit1.json()) as {
     randevu?: { id: number };
@@ -136,12 +145,26 @@ async function main() {
 
   // ── 2. En riskli hasta: sabah + yağmurlu → overbooking ──
   console.log("\n── En riskli hasta · sabah + yağmurlu → overbooking bekleniyor ──");
+
+  // Riskli hasta için GEÇİCİ auth hesabı (temizlikte silinir)
+  const geciciEposta = `riskli-${Date.now()}@test.mhrs.local`;
+  const { data: geciciUser, error: userHatasi } = await sb.auth.admin.createUser({
+    email: geciciEposta,
+    password: DEMO_PAROLA,
+    email_confirm: true,
+  });
+  if (userHatasi || !geciciUser?.user) {
+    throw new Error(`Geçici kullanıcı oluşturulamadı: ${userHatasi?.message}`);
+  }
+  await sb.from("hastalar").update({ auth_user_id: geciciUser.user.id }).eq("id", riskli.hasta_id);
+  const riskliTokeni = await girisTokeni(geciciEposta, DEMO_PAROLA);
+
   const yanit2 = await randevuPost(
-    istekYap("http://localhost/api/randevu", {
-      hastaId: riskli.hasta_id,
-      slotId: riskliSlot.id,
-      havaDurumu: "Yağmurlu",
-    }),
+    istekYap(
+      "http://localhost/api/randevu",
+      { slotId: riskliSlot.id, havaDurumu: "Yağmurlu" },
+      oturumBasliklari(riskliTokeni),
+    ),
   );
   const v2 = (await yanit2.json()) as {
     noShowOlasiligi?: number;
@@ -179,10 +202,10 @@ async function main() {
     `kapasite=${guncel?.kapasite} esnek=${guncel?.esnek}`,
   );
 
-  // ── 3. GET listesi ──
-  console.log("\n── GET /api/randevu?hastaId (liste) ──");
+  // ── 3. GET listesi (oturum sahibinin) ──
+  console.log("\n── GET /api/randevu (oturum) ──");
   const yanit3 = await randevuGet(
-    new Request(`http://localhost/api/randevu?hastaId=${ahmetId}`),
+    new Request("http://localhost/api/randevu", { headers: oturumBasliklari(ahmetTokeni) }),
   );
   const v3 = (await yanit3.json()) as {
     adet?: number;
@@ -197,6 +220,11 @@ async function main() {
     (v3.randevular ?? []).some((r) => r.durum === "aktif" && r.brans?.startsWith("Kardiyoloji")),
     "liste branş/doktor/zaman detayı taşıyor",
   );
+
+  // ── Temizlik: geçici auth hesabı ──
+  await sb.from("hastalar").update({ auth_user_id: null }).eq("id", riskli.hasta_id);
+  await sb.auth.admin.deleteUser(geciciUser.user.id);
+  console.log("\n🧹 geçici riskli-hasta hesabı kaldırıldı");
 
   console.log(`\nSONUÇ: ${basari}/${toplam} doğrulama geçti.`);
   if (basari < toplam) process.exit(1);

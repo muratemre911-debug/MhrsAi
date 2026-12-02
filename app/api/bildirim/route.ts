@@ -6,7 +6,8 @@
 // zincirlenecek; şimdilik kayıt + denetim yeterli.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { makineSifresiDogrula } from "@/lib/oturum";
 
 interface BildirimGovdesi {
   hastaId?: number;
@@ -20,6 +21,11 @@ const GECERLI_TURLER = ["hatirlatma", "teyit", "yedek_teklifi", "acil_uyari"] as
 const GECERLI_KANALLAR = ["web", "whatsapp", "telegram", "sms"] as const;
 
 export async function POST(istek: Request) {
+  // Sistem ucu: kanal entegrasyonları/webhook'lar ve iç işlemler makine anahtarıyla çağırır
+  if (!makineSifresiDogrula(istek)) {
+    return Response.json({ hata: "Bu uç makine anahtarı gerektirir." }, { status: 401 });
+  }
+
   let govde: BildirimGovdesi;
   try {
     govde = (await istek.json()) as BildirimGovdesi;
@@ -43,7 +49,7 @@ export async function POST(istek: Request) {
     );
   }
 
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
   const { data, error } = await sb
     .from("bildirimler")
     .insert({

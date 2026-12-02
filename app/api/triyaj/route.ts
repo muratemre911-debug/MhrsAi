@@ -1,22 +1,18 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// MODÜL 2 — Akıllı Semptom Analizi ve Poliklinik Yönlendirme (AI Triyaj)
-// POST /api/triyaj   { "sikayet": string, "hastaId"?: number }
+// MODÜL 2 — Akıllı Semptom Analizi (AI Triyaj)
+// POST /api/triyaj   { "sikayet": string }   ← hastaId artık GÖVDEDEN DEĞİL,
+//                                                OTURUMDAN gelir (giriş yapılmışsa)
 //
-// Akış:
-//   1. branslar tablosundan geçerli branş listesini çek
-//   2. lib/ai/triyaj → DeepSeek-V4.1-Flash (JSON modu) + kural tabanlı güvenlik ağı
-//   3. Sonucu semptom_analizleri tablosuna kaydet (denetim + Modül 6)
-//   4. aciliyet='acil' ise randevu ÖNER; acil servise yönlendir +
-//      hasta kimliği biliniyorsa acil_uyari bildirimi oluştur
-//   5. Aksi hâlde önerilen branşta önümüzdeki 7 günün boş kapasitesini raporla
+// Güvenlik: analiz/bildirim yazımları service-role ile; oturum sahipliği
+// route'ta doğrulanır. Misafir şikayetleri de işlenir (hasta_id NULL kaydedilir).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { oturum } from "@/lib/oturum";
 import { semptomAnalizEt, type TriyajSonucu } from "@/lib/ai/triyaj";
 
 interface IstekGovdesi {
   sikayet?: string;
-  hastaId?: number;
 }
 
 export async function POST(istek: Request) {
@@ -34,9 +30,10 @@ export async function POST(istek: Request) {
       { status: 400 },
     );
   }
-  const hastaId = typeof govde.hastaId === "number" ? govde.hastaId : null;
 
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
+  const { aktifHasta } = await oturum(istek);
+  const hastaId = aktifHasta?.id ?? null;
 
   // 1. Geçerli branş listesi
   const { data: branslar, error: bransHatasi } = await sb
@@ -68,13 +65,13 @@ export async function POST(istek: Request) {
     console.error("Analiz kaydı yazılamadı:", kayitHatasi.message);
   }
 
-  // 4. Acil durum: randevu önerme + (kimlik biliniyorsa) acil uyarı bildirimi
+  // 4. Acil durum: randevu önerme + (girişliyse) acil uyarı bildirimi
   let musaitSlotSayisi = 0;
   if (sonuc.aciliyet === "acil") {
     if (hastaId) {
       const { error: bildirimHatasi } = await sb.from("bildirimler").insert({
         hasta_id: hastaId,
-        kanal: "web",
+        kanal: (aktifHasta?.tercih_edilen_kanal ?? "web") as "web",
         tur: "acil_uyari",
         mesaj_metni: sonuc.acilUyariMetni ?? "Acil servise başvurun.",
       });
@@ -106,7 +103,7 @@ export async function POST(istek: Request) {
 
 // ── Yardımcılar ──────────────────────────────────────────────────────────────
 
-type Sb = ReturnType<typeof supabaseSunucu>;
+type Sb = ReturnType<typeof supabaseAdmin>;
 
 async function yediGunlukBosKapasite(sb: Sb, bransId: number): Promise<number> {
   const { data: poliklinikler } = await sb

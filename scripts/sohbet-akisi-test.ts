@@ -26,10 +26,16 @@ import { POST as sohbetPost } from "@/app/api/sohbet/route";
 import { POST as randevuPost } from "@/app/api/randevu/route";
 import { GET as hatirlatmaGet } from "@/app/api/cron/hatirlatma/route";
 import { POST as yanitPost } from "@/app/api/bildirim/[id]/yanit/route";
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import {
+  girisTokeni,
+  oturumBasliklari,
+  makineBasliklari,
+  DEMO_PAROLA,
+} from "./test-yardimcisi";
 
 async function main() {
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
   let basari = 0;
   let toplam = 0;
   const kontrol = (kosul: boolean, etiket: string, ek = "") => {
@@ -109,9 +115,10 @@ async function main() {
     `ilk=${slotVeri.slotlar[0]?.zaman ?? "—"}`,
   );
 
-  // ── 2. Sohbet günlüğü ──
+  // ── 2. Sohbet günlüğü [oturumlu: demo5] ──
   console.log("\n── POST /api/sohbet (diyalog günlüğü) ──");
   const oturum = randomUUID();
+  const demo5Tokeni = await girisTokeni("demo5@mhrs-demo.local", DEMO_PAROLA);
   const gunlukMesajlari: Array<[("hasta" | "asistan"), string | null, string]> = [
     ["hasta", "triyaj", "Kulağımda uğultu var, işitmem azaldı sanki"],
     ["asistan", null, "Belirtileriniz Kulak Burun Boğaz branşıyla ilgili görünüyor. Size bu bölümü öneriyorum."],
@@ -122,8 +129,8 @@ async function main() {
     const yanit = await sohbetPost(
       new Request("http://localhost/api/sohbet", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ oturum, hastaId: hastaA.id, rol, nijet, icerik }),
+        headers: { "Content-Type": "application/json", ...oturumBasliklari(demo5Tokeni) },
+        body: JSON.stringify({ oturum, rol, nijet, icerik }), // hasta_id oturumdan
       }),
     );
     kontrol(yanit.status === 201, `günlük kaydı (${rol}${nijet ? "/" + nijet : ""})`);
@@ -140,8 +147,8 @@ async function main() {
   const randevuYaniti = await randevuPost(
     new Request("http://localhost/api/randevu", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hastaId: hastaA.id, slotId: alinacakSlot.slotId, kaynak: "chatbot" }),
+      headers: { "Content-Type": "application/json", ...oturumBasliklari(demo5Tokeni) },
+      body: JSON.stringify({ slotId: alinacakSlot.slotId }),
     }),
   );
   const randevuVeri = (await randevuYaniti.json()) as {
@@ -206,10 +213,10 @@ async function main() {
   }
 
   /** Route handler'a (Request, RouteContext) ikilisiyle doğrudan çağrı. */
-  async function yanitVer(bildirimId: number, yanitMetni: string) {
+  async function yanitVer(bildirimId: number, yanitMetni: string, ekBasliklar: Record<string, string> = {}) {
     const istek = new Request(`http://localhost/api/bildirim/${bildirimId}/yanit`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...ekBasliklar },
       body: JSON.stringify({ yanit: yanitMetni }),
     });
     const baglam = { params: Promise.resolve({ id: String(bildirimId) }) };
@@ -249,10 +256,11 @@ async function main() {
     `atlanan=${cronVeri2.tarama?.atlanan} bildirim=${bildirimSayisi2}`,
   );
 
-  // ── 5. Yanıt: EVET ──
+  // ── 5. Yanıt: EVET (bildirim sahibi oturumuyla — demo6) ──
   console.log("\n── POST /api/bildirim/[id]/yanit — EVET ──");
   if (!bildirim1) throw new Error("teyit bildirimi oluşmadı — test durduruldu");
-  const evetYaniti = await yanitVer(bildirim1.id, "EVET");
+  const demo6Tokeni = await girisTokeni("demo6@mhrs-demo.local", DEMO_PAROLA);
+  const evetYaniti = await yanitVer(bildirim1.id, "EVET", oturumBasliklari(demo6Tokeni));
   const evetVeri = (await evetYaniti.json()) as { ok?: boolean; sonuc?: string };
   kontrol(evetYaniti.status === 200 && evetVeri.sonuc === "randevu_onaylandi", "yanıt işlendi", evetVeri.sonuc);
   const { data: onayliRandevu } = await sb
@@ -276,7 +284,8 @@ async function main() {
   kontrol(!!bildirim2, "ikinci teyit bildirimi oluştu");
   if (!bildirim2) throw new Error("ikinci teyit bildirimi oluşmadı — test durduruldu");
 
-  const iptalYaniti = await yanitVer(bildirim2.id, "İPTAL");
+  // Yanıt: İPTAL — kanal webhook yolu (makine anahtarı), Modül 5 tetik noktası
+  const iptalYaniti = await yanitVer(bildirim2.id, "İPTAL", makineBasliklari());
   const iptalVeri = (await iptalYaniti.json()) as { ok?: boolean; sonuc?: string };
   kontrol(iptalYaniti.status === 200 && iptalVeri.sonuc === "randevu_iptal", "yanıt işlendi", iptalVeri.sonuc);
   const { data: iptalRandevu } = await sb
@@ -290,8 +299,8 @@ async function main() {
     iptalRandevu?.[0]?.iptal_nedeni ?? "",
   );
 
-  // Geçersiz yanıt denemesi
-  const gecersizYanit = await yanitVer(bildirim2.id, "belki yarın");
+  // Geçersiz yanıt denemesi (webhook yolu)
+  const gecersizYanit = await yanitVer(bildirim2.id, "belki yarın", makineBasliklari());
   kontrol(
     gecersizYanit.status === 409 || gecersizYanit.status === 400,
     "geçersiz/tekrar yanıt reddedildi",

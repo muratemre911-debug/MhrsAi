@@ -1,15 +1,12 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 
 /**
- * Tarayıcı (client component) için Supabase istemcisi — anon anahtarla çalışır,
- * RLS politikaları uygulanır.
+ * Tarayıcı istemcisi — @supabase/ssr ile oturum çerezleri sunucuyla uyumlu.
+ * (Auth girişleri, chatbot arayüzü, RLS'e tabi veri okuma)
  *
- * Not 1: İstemci modül düzeyinde TEK ÖRNEK olarak tutulur (GoTrueClient'ın
- *        "multiple instances" uyarısını önler; React Strict Mode çift efektte
- *        bile tek örnek kalır).
- * Not 2: Gerçek hasta kimlik doğrulaması eklendiğinde @supabase/ssr paketiyle
- *        cookie tabanlı istemciye geçilecek.
+ * Not: Modül düzeyinde TEK ÖRNEK (GoTrueClient çoklu-örnek uyarısını önler).
  */
 let tekIstemci: SupabaseClient<Database> | null = null;
 
@@ -24,6 +21,6 @@ export function supabaseTarayici(): SupabaseClient<Database> {
     );
   }
 
-  tekIstemci = createClient<Database>(url, anonAnahtar);
+  tekIstemci = createBrowserClient<Database>(url, anonAnahtar);
   return tekIstemci;
 }

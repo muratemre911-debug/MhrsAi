@@ -1,31 +1,38 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// RANDEVULAR — listeleme ve oluşturma
-// GET  /api/randevu?hastaId=2003      → hastanın randevuları (geçmiş + aktif)
-// POST /api/randevu                   → { hastaId, slotId, kaynak?, havaDurumu? }
+// RANDEVULAR — listeleme ve oluşturma (oturum zorunlu)
+// GET  /api/randevu          → GİRİŞ YAPMIŞ hastanın kendi randevuları
+// POST /api/randevu          → { slotId, havaDurumu? } — hastaId oturumdan!
 //
-// POST mantığı lib/randevu.ts çekirdeğindedir (yedek-kabul akışı da aynı
-// çekirdeği kullanır): no-show tahmini + overbooking dahil.
+// Güvenlik modeli: "route doğrular, admin uygular"
+//   · oturum yoksa → 401
+//   · randevu çekirdeği (lib/randevu.ts) service-role ile çalışır ve
+//     route'tan yalnız OTURUM SAHİBİNİN hasta_id'sini alır (gövdedeki
+//     hastaId yok sayılır → kimse başkası adına randevu açamaz)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { oturum } from "@/lib/oturum";
 import { randevuOlustur, RANDEVU_META } from "@/lib/randevu";
 
-// ── GET: hastanın randevuları ────────────────────────────────────────────────
+// ── GET: oturum sahibinin randevuları ───────────────────────────────────────
 
 export async function GET(istek: Request) {
-  const hastaId = Number(new URL(istek.url).searchParams.get("hastaId"));
-  if (!Number.isInteger(hastaId) || hastaId <= 0) {
-    return Response.json({ hata: "Geçerli bir hastaId gerekli." }, { status: 400 });
+  const { aktifHasta } = await oturum(istek);
+  if (!aktifHasta) {
+    return Response.json(
+      { hata: "Bu uç için giriş yapmalısınız (/giris)." },
+      { status: 401 },
+    );
   }
 
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
   const { data, error } = await sb
     .from("randevular")
     .select(
       `id, durum, no_show_olasiligi, olusturma_kaynagi, hava_durumu, olusturuldu,
        doktorlar(ad_soyad, unvan), poliklinikler(branslar(ad)), randevu_slotlari(baslangic_zamani)`,
     )
-    .eq("hasta_id", hastaId)
+    .eq("hasta_id", aktifHasta.id)
     .order("id", { ascending: false })
     .limit(50);
   if (error) {
@@ -61,19 +68,30 @@ export async function GET(istek: Request) {
       hava: r.hava_durumu,
     }));
 
-  return Response.json({ hastaId, adet: randevular.length, randevular });
+  return Response.json({
+    hastaId: aktifHasta.id,
+    hasta: `${aktifHasta.ad} ${aktifHasta.soyad}`,
+    adet: randevular.length,
+    randevular,
+  });
 }
 
-// ── POST: randevu oluştur + no-show tahmini + overbooking ───────────────────
+// ── POST: randevu oluştur + no-show tahmini + overbooking ────────────────────
 
 interface OlusturmaGovdesi {
-  hastaId?: number;
   slotId?: number;
-  kaynak?: string;
   havaDurumu?: string;
 }
 
 export async function POST(istek: Request) {
+  const { aktifHasta } = await oturum(istek);
+  if (!aktifHasta) {
+    return Response.json(
+      { hata: "Randevu almak için giriş yapmalısınız (/giris)." },
+      { status: 401 },
+    );
+  }
+
   let govde: OlusturmaGovdesi;
   try {
     govde = (await istek.json()) as OlusturmaGovdesi;
@@ -81,15 +99,18 @@ export async function POST(istek: Request) {
     return Response.json({ hata: "Geçersiz JSON gövde" }, { status: 400 });
   }
 
-  const hastaId = Number(govde.hastaId);
   const slotId = Number(govde.slotId);
-  if (!Number.isInteger(hastaId) || hastaId <= 0 || !Number.isInteger(slotId) || slotId <= 0) {
-    return Response.json({ hata: "Geçerli hastaId ve slotId gerekli." }, { status: 400 });
+  if (!Number.isInteger(slotId) || slotId <= 0) {
+    return Response.json({ hata: "Geçerli bir slotId gerekli." }, { status: 400 });
   }
-  const kaynak =
-    govde.kaynak === "chatbot" || govde.kaynak === "yedek_sistem" ? govde.kaynak : "web";
 
-  const sonuc = await randevuOlustur({ hastaId, slotId, kaynak, havaDurumu: govde.havaDurumu });
+  // hastaId OTURUMDAN — gövdedeki herhangi bir kimlik yok sayılır
+  const sonuc = await randevuOlustur({
+    hastaId: aktifHasta.id,
+    slotId,
+    kaynak: "chatbot",
+    havaDurumu: govde.havaDurumu,
+  });
   if (sonuc.durumKodu !== 201) {
     return Response.json({ hata: sonuc.hata }, { status: sonuc.durumKodu });
   }

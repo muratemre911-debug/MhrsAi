@@ -1,22 +1,28 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// MODÜL 4 — Chatbot diyalog günlüğü
-// POST /api/sohbet   { oturum, hastaId?, rol, nijet?, icerik }
+// MODÜL 4 — Chatbot diyalog günlüğü [OTURUM]
+// POST /api/sohbet   { oturum, rol, nijet?, icerik }
 //
-// UI'dan "fire-and-forget" çağrılır: sohbet aksın diye hata durumunda bile
-// akışı engellemez. Kayıtlar Modül 6'nın diyalog analitiği için birikir.
+// hasta_id OTURUMDAN gelir; misafir istekler sessizce reddedilir
+// (arayüzde günlük "fire-and-forget" olduğundan akış bozulmaz).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { oturum } from "@/lib/oturum";
 
 interface SohbetGovdesi {
   oturum?: string;
-  hastaId?: number;
   rol?: string;
   nijet?: string | null;
   icerik?: string;
 }
 
 export async function POST(istek: Request) {
+  const { aktifHasta } = await oturum(istek);
+  if (!aktifHasta) {
+    // Misafir diyalogları kayıtsız — akışı bozmamak için sessiz yanıt
+    return Response.json({ hata: "Günlük yalnız giriş yapmış oturumlar için tutulur." }, { status: 401 });
+  }
+
   let govde: SohbetGovdesi;
   try {
     govde = (await istek.json()) as SohbetGovdesi;
@@ -24,20 +30,23 @@ export async function POST(istek: Request) {
     return Response.json({ hata: "Geçersiz JSON gövde" }, { status: 400 });
   }
 
-  const oturum = (govde.oturum ?? "").trim();
+  const oturumNo = (govde.oturum ?? "").trim();
   const icerik = (govde.icerik ?? "").trim();
   const rol = govde.rol === "hasta" || govde.rol === "asistan" ? govde.rol : null;
 
-  if (oturum.length < 8 || oturum.length > 64 || !rol || icerik.length === 0 || icerik.length > 1000) {
-    return Response.json({ hata: "oturum (8-64), rol (hasta|asistan) ve icerik (1-1000) zorunlu." }, { status: 400 });
+  if (oturumNo.length < 8 || oturumNo.length > 64 || !rol || icerik.length === 0 || icerik.length > 1000) {
+    return Response.json(
+      { hata: "oturum (8-64), rol (hasta|asistan) ve icerik (1-1000) zorunlu." },
+      { status: 400 },
+    );
   }
 
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
   const { data, error } = await sb
     .from("sohbet_mesajlari")
     .insert({
-      oturum_kimligi: oturum,
-      hasta_id: typeof govde.hastaId === "number" ? govde.hastaId : null,
+      oturum_kimligi: oturumNo,
+      hasta_id: aktifHasta.id,
       rol,
       nijet: govde.nijet ? govde.nijet.slice(0, 40) : null,
       icerik,

@@ -175,6 +175,8 @@ export type Database = {
           kronik_hastaliklar: string[];
           tercih_edilen_kanal: Kanal;
           kayit_tarihi: string;
+          /** Supabase Auth kullanıcı kimliği (gerçek giriş ile profil bağlantısı) */
+          auth_user_id: string | null;
         };
         Insert: {
           id?: number;
@@ -189,6 +191,7 @@ export type Database = {
           kronik_hastaliklar?: string[];
           tercih_edilen_kanal?: Kanal;
           kayit_tarihi?: string;
+          auth_user_id?: string | null;
         };
         Update: {
           id?: number;
@@ -203,6 +206,7 @@ export type Database = {
           kronik_hastaliklar?: string[];
           tercih_edilen_kanal?: Kanal;
           kayit_tarihi?: string;
+          auth_user_id?: string | null;
         };
         Relationships: [];
       };

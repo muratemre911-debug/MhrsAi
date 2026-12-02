@@ -55,8 +55,9 @@ Tam yığın: **Next.js (App Router) · Supabase (PostgreSQL) · Vercel**.
 | `npm run test:triyaj` | Modül 2 testleri: DeepSeek yolu + kural ağı + route (8 doğrulama) |
 | `npm run test:randevu` | Modül 3 testleri: tahmin + overbooking + liste (8 doğrulama) |
 | `npm run test:sohbet` | Modül 4 testleri: sohbet akışı + cron teyiti + Evet/İptal (19 doğrulama) |
-| `npm run test:yedek` | Modül 5 testleri: iptal → sıralı teklif → ilk onay kazanan (21 doğrulama) |
+| `npm run test:yedek` | Modül 5 testleri: iptal → sıralı teklif → ilk onay kazanan (20 doğrulama) |
 | `npm run test:panel` | Modül 6 testleri: istatistik paketi + HTTP ucu (11 doğrulama) |
+| `npm run demo-hesaplar` | Demo giriş hesaplarını oluşturur/bağlar (idempotent) |
 
 ## Klasör yapısı
 
@@ -172,9 +173,47 @@ vercel               # veya GitHub'a push edip Vercel'e bağla
    triyaj aciliyet dağılımı, teyit yanıtları, model katsayıları — 11/11 test:
    `npm run test:panel`)
 
-**Proje tamamlandı:** 6 modülün tümü uçtan uca çalışıyor; toplam **67 doğrulama**
-(8 triyaj + 8 randevu + 19 sohbet + 21 yedek + 11 panel) gerçek Supabase +
-DeepSeek üzerinde koşuyor.
+**Proje tamamlandı:** 6 modülün tümü uçtan uca çalışıyor; test suite'leri gerçek
+kimlik doğrulama (Supabase Auth + RLS) altında yeşil. Üretim paketi hazır:
+Vercel dağıtım şablonu, demo hesapları, haftalık model yeniden eğitimi
+(GitHub Actions) ve kanal-webhook güvenlik modeli.
+
+## Kimlik Doğrulama (üretim modu)
+
+Demo RLS politikaları **KAPALI** (migration `0004_auth_rls`): anonim ziyaretçi
+yalnız referans veri (branş/hastane/poliklinik/doktor/slot) görür; tüm hasta
+verileri satır seviyesinde sahibine kilitli.
+
+- **Giriş:** `/giris` · **Kayıt:** `/kayit` (profil sunucu tarafında sentetik TC/telefon ile kurulur — hiçbir gerçek veri toplanmaz)
+- **Demo hesapları:** `npm run demo-hesaplar`
+  `ahmet@mhrs-demo.local` · `fatma@mhrs-demo.local` · `demo5@` · `demo6@` — parola: `Demo1234!`
+- **Yetkilendirme modeli:** "route doğrular, admin uygular" — kullanıcı
+  bağlamından gelen her şey DB'de RLS ile de kilitli (defense in depth);
+  güvenilir sunucu işlemleri (randevu çekirdeği, yedek motoru, cron) service-role ile
+- **Kanal/webhook yolu:** `Authorization: Bearer CRON_SECRET` — cron, yedek motoru
+  ve gelecekteki WhatsApp/SMS yanıtları bu yoldan işlenir
+- **Oturum yenileme:** `proxy.ts` (Next 16 Proxy) her istekte çerezleri tazeler
+- `vw_hasta_davranis` görünümü anonim erişime kapalıdır (hassas istatistik)
+
+## Vercel'e dağıtım
+
+1. Depoyu GitHub'a push'layın (tüm migration'lar + model + workflow dahil)
+2. Vercel → **Add New → Project** → repo'yu seçin (Next.js otomatik algılanır)
+3. **Environment Variables** (Production):
+   `NEXT_PUBLIC_SUPABASE_URL` · `NEXT_PUBLIC_SUPABASE_ANON_KEY` ·
+   `SUPABASE_SERVICE_ROLE_KEY` · `DEEPSEEK_API_KEY` · `DEEPSEEK_MODEL=deepseek-flash` ·
+   `CRON_SECRET` (rastgele uzun metin)
+4. Deploy → cron'lar `vercel.json`'dan devreye girer (Hobby planında günde 1;
+   sık teyit penceresi için Pro plan veya harici zamanlayıcı önerilir)
+
+## Canlı Model Yeniden Eğitimi (MLOps-lite)
+
+`.github/workflows/model-yeniden-egit.yml` — her pazartesi 03:00 UTC (veya
+manuel tetikleme): güncel randevu verisiyle `npm run egit:no-show` koşar,
+model dosyası değiştiyse commit'ler → push → Vercel yeniden dağıtır.
+Güvenlik eşiği: 1000 örnek altında mevcut model ezilmez.
+
+**Gerekli GitHub Secrets:** `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
 
 ## AI sağlayıcı: DeepSeek
 

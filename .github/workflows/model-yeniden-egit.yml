@@ -1,0 +1,65 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# MHRS-AI · No-Show Modeli Canlı Yeniden Eğitimi
+#
+# Ne yapar?
+#   1. Supabase'teki GÜNCEL randevu verisiyle `npm run egit:no-show` koşar
+#   2. Yeni model (lib/ai/model/no-show.json) değiştiyse commit'ler → push
+#      → Vercel otomatik yeniden dağıtır → canlı model tazelenir
+#   3. Betik 1000 örnek altında eğitimi REDDERDER (guard) — boş veri
+#      mevcut modeli ezemez
+#
+# Tetikleyiciler:
+#   · Her pazartesi 03:00 UTC (cron)
+#   · Manuel: Actions → "No-Show Modeli Yeniden Eğit" → Run workflow
+#
+# Gerekli GitHub Secrets:
+#   NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: No-Show Modeli Yeniden Eğit
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: model-yeniden-egit
+  cancel-in-progress: false
+
+jobs:
+  egit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: Node hazırla
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Bağımlılıklar
+        run: npm ci
+
+      - name: Modeli güncel veriyle eğit
+        run: npm run egit:no-show
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+
+      - name: Model değişikliğini commit et
+        run: |
+          git config user.name "mhrs-ai-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add lib/ai/model/no-show.json
+          if git diff --cached --quiet; then
+            echo "Model değişmedi — commit gerekmedi."
+          else
+            git commit -m "model: haftalık no-show yeniden eğitimi (otomatik)"
+            git push
+          fi

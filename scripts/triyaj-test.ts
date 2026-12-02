@@ -17,8 +17,9 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import { semptomAnalizEt } from "@/lib/ai/triyaj";
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { POST as triyajPost } from "@/app/api/triyaj/route";
+import { girisTokeni, oturumBasliklari, jsonIstek, DEMO_PAROLA } from "./test-yardimcisi";
 
 const SENARYOLAR: Array<{ metin: string; beklenenBrans: string; beklenenAciliyet: "normal" | "yuksek" | "acil" }> = [
   {
@@ -51,7 +52,7 @@ function aciliyetUygun(gelen: string, beklenen: string): boolean {
 }
 
 async function main() {
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
   const { data: branslar, error } = await sb
     .from("branslar")
     .select("id, ad")
@@ -96,7 +97,7 @@ async function main() {
   process.env.DEEPSEEK_API_KEY = gercekAnahtar;
 
   // ── Route seviyesi testi: POST /api/triyaj + acil bildirim doğrulaması ──
-  console.log("\n── POST /api/triyaj (route) — acil bildirim dahil ──");
+  console.log("\n── POST /api/triyaj (route, oturumlu) — acil bildirim dahil ──");
   const { data: ahmetKaydi } = await sb
     .from("hastalar")
     .select("id, ad, soyad")
@@ -114,15 +115,15 @@ async function main() {
     .eq("hasta_id", ahmetId)
     .eq("tur", "acil_uyari");
 
-  const istek = new Request("http://localhost/api/triyaj", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      sikayet: "Sol kolum uyuştu, şiddetli göğüs ağrım var",
-      hastaId: ahmetId,
-    }),
-  });
-  const yanit = await triyajPost(istek);
+  // Gerçek giriş: Ahmet'in demo hesabıyla Bearer JWT
+  const ahmetTokeni = await girisTokeni("ahmet@mhrs-demo.local", DEMO_PAROLA);
+  const yanit = await triyajPost(
+    jsonIstek(
+      "http://localhost/api/triyaj",
+      { sikayet: "Sol kolum uyuştu, şiddetli göğüs ağrım var" },
+      oturumBasliklari(ahmetTokeni),
+    ),
+  );
   const veri = (await yanit.json()) as { aciliyet?: string; musaitSlotSayisi?: number };
 
   toplam += 2;

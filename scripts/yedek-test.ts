@@ -26,10 +26,16 @@ import { PATCH as randevuIptal } from "@/app/api/randevu/[id]/route";
 import { POST as yanitPost } from "@/app/api/bildirim/[id]/yanit/route";
 import { GET as yedekCronGet } from "@/app/api/cron/yedek-doldur/route";
 import { yedekDoldur } from "@/lib/yedek-doldur";
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import {
+  girisTokeni,
+  oturumBasliklari,
+  makineBasliklari,
+  DEMO_PAROLA,
+} from "./test-yardimcisi";
 
 async function main() {
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
   let basari = 0;
   let toplam = 0;
   const kontrol = (kosul: boolean, etiket: string, ek = "") => {
@@ -128,16 +134,16 @@ async function main() {
     }
   }
   if (!katilimBransi) throw new Error("Uygun boş branş bulunamadı (nadir durum)");
+  const demo5Tokeni = await girisTokeni("demo5@mhrs-demo.local", DEMO_PAROLA);
   const kayitYaniti = await yedekPost(
     new Request("http://localhost/api/yedek-liste", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...oturumBasliklari(demo5Tokeni) },
       body: JSON.stringify({
-        hastaId: hastaA.id,
         bransId: katilimBransi.id,
         aciliyet: "yuksek",
         sikayet: "Kontrol randevusu bir türlü bulunamıyor",
-      }),
+      }), // hasta_id oturumdan
     }),
   );
   kontrol(kayitYaniti.status === 201, "yedek kaydı oluşturuldu", katilimBransi.ad);
@@ -145,14 +151,17 @@ async function main() {
   const mukerrerYaniti = await yedekPost(
     new Request("http://localhost/api/yedek-liste", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hastaId: hastaA.id, bransId: katilimBransi.id }),
+      headers: { "Content-Type": "application/json", ...oturumBasliklari(demo5Tokeni) },
+      body: JSON.stringify({ bransId: katilimBransi.id }),
     }),
   );
   kontrol(mukerrerYaniti.status === 409, "aynı branşta mükerrer kayıt reddedildi (409)");
 
+  // Personel görünümü — makine anahtarı
   const listeYaniti = await yedekGet(
-    new Request(`http://localhost/api/yedek-liste?bransId=${katilimBransi.id}`),
+    new Request(`http://localhost/api/yedek-liste?bransId=${katilimBransi.id}`, {
+      headers: makineBasliklari(),
+    }),
   );
   const listeVeri = (await listeYaniti.json()) as { adet?: number; yedekler?: Array<{ id: number; hasta: string | null }> };
   kontrol(
@@ -200,7 +209,7 @@ async function main() {
   async function iptalEt(randevuId: number) {
     const istek = new Request(`http://localhost/api/randevu/${randevuId}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...oturumBasliklari(demo5Tokeni) },
       body: JSON.stringify({ durum: "iptal", nedeni: "Test: plan değişikliği" }),
     });
     const baglam = { params: Promise.resolve({ id: String(randevuId) }) };
@@ -255,11 +264,18 @@ async function main() {
   const aliciIdler = teklifSatirlari.map((t) => t.hasta_id);
   const { data: aliciSatirlari } = await sb
     .from("yedek_liste")
-    .select(`aciliyet, kayit_zamani, hastalar(il, ilce)`)
+    .select(`hasta_id, aciliyet, kayit_zamani, hastalar(il, ilce)`)
     .in("hasta_id", aliciIdler)
     .eq("brans_id", kardiyoloji.id)
     .eq("durum", "teklif_gonderildi");
-  const alicilar = (aliciSatirlari ?? []) as Aday[];
+  // TEKLİF SIRASINI koru: DB döndürme sırası değil, bildirim sırası esas alınır
+  const aliciYedekleri = new Map<number, Aday>();
+  for (const satir of (aliciSatirlari ?? []) as Array<Aday & { hasta_id: number }>) {
+    aliciYedekleri.set(satir.hasta_id, satir);
+  }
+  const alicilar = aliciIdler
+    .map((id) => aliciYedekleri.get(id))
+    .filter((a): a is Aday => a !== undefined);
 
   const slotTarihi = t1.toISOString().slice(0, 10);
   const { data: kalanSatirlari } = await sb
@@ -287,17 +303,18 @@ async function main() {
   // ── 3. İlk onaylayan kazanır ──
   console.log("\n── İlk teklifi kabul (EVET) → randevu atanır ──");
   const kazananBildirim = teklifSatirlari[0];
-  async function yanitVer(bildirimId: number, yanitMetni: string) {
+  async function yanitVer(bildirimId: number, yanitMetni: string, ekBasliklar: Record<string, string> = {}) {
     const istek = new Request(`http://localhost/api/bildirim/${bildirimId}/yanit`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...ekBasliklar },
       body: JSON.stringify({ yanit: yanitMetni }),
     });
     const baglam = { params: Promise.resolve({ id: String(bildirimId) }) };
     return await yanitPost(istek, baglam);
   }
 
-  const kabulYaniti = await yanitVer(kazananBildirim.id, "EVET");
+  // Kabul: kanal webhook yolu (adaylar giriş yapmaz; mesajları sistem iletir)
+  const kabulYaniti = await yanitVer(kazananBildirim.id, "EVET", makineBasliklari());
   const kabulVeri = (await kabulYaniti.json()) as { ok?: boolean; sonuc?: string; randevuId?: number };
   kontrol(
     kabulYaniti.status === 200 && kabulVeri.sonuc === "yedek_randevu_olusturuldu",
@@ -410,7 +427,7 @@ async function main() {
   kontrol(!!teklif2, "ikinci slotun teklifi bulundu");
   if (!teklif2) throw new Error("İkinci teklif oluşmadı — test durduruldu");
 
-  const redYaniti = await yanitVer(teklif2.id, "İPTAL");
+  const redYaniti = await yanitVer(teklif2.id, "İPTAL", makineBasliklari());
   const redVeri = (await redYaniti.json()) as { sonuc?: string };
   kontrol(
     redYaniti.status === 200 && redVeri.sonuc === "yedek_siraya_geri_dondu",

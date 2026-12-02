@@ -2,17 +2,17 @@
 // MODÜL 4/5 — Bildirim yanıtı ("Evet / İptal")
 // POST /api/bildirim/[id]/yanit   { yanit: "EVET" | "IPTAL" }
 //
-// İki akış desteklenir:
-//   A) teyit bildirimi (Modül 4):
-//      EVET → randevu.durum='onaylandi'
-//      IPTAL → randevu.durum='iptal' (Modül 5 tetiği: PATCH uçlarını besler)
-//   B) yedek_teklifi bildirimi (Modül 5 — "İLK ONAYLAYANA ATANIR"):
-//      EVET → randevu OLUŞTUR (kaynak='yedek_sistem', durum='onaylandi') +
-//             kazananın yedek kaydı 'randevulandi' + diğer açık teklifler düşer
-//      IPTAL → aday yedek sırasına GERİ döner ('bekliyor')
+// İKİ YETKİLENDİRME YOLU (üretim gerçeğine uygun):
+//   A) Oturum sahibi — hasta kendi bildirimini yanıtlar (tarayıcı)
+//   B) Makine yolu (Authorization: Bearer CRON_SECRET) — kanal webhook'ları:
+//      WhatsApp/SMS'ten gelen "EVET"/"İPTAL" yanıtları sistem tarafından
+//      buraya iletilir; yedek tekliflerini yanıtlayan hastalar da böyle işlenir.
+//
+// Akışlar: teyit (M4) ve yedek_teklifi (M5 — ilk onaylayan kazanır).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { supabaseSunucu } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { oturum, makineSifresiDogrula } from "@/lib/oturum";
 import { randevuOlustur } from "@/lib/randevu";
 
 interface YanitGovdesi {
@@ -46,7 +46,7 @@ export async function POST(istek: Request, ctx: RouteContext<"/api/bildirim/[id]
     );
   }
 
-  const sb = supabaseSunucu();
+  const sb = supabaseAdmin();
 
   // Bildirimi bul
   const { data: bildirimler } = await sb
@@ -69,6 +69,13 @@ export async function POST(istek: Request, ctx: RouteContext<"/api/bildirim/[id]
   }
   if (bildirim.yanit) {
     return Response.json({ hata: "Bu bildirime zaten yanıt verilmiş." }, { status: 409 });
+  }
+
+  // Yetkilendirme: bildirim sahibinin oturumu VEYA makine yolu (kanal webhook)
+  const { aktifHasta } = await oturum(istek);
+  const makine = makineSifresiDogrula(istek);
+  if (!makine && aktifHasta?.id !== bildirim.hasta_id) {
+    return Response.json({ hata: "Bu bildirimi yanıtlama yetkiniz yok." }, { status: 403 });
   }
 
   const simdi = new Date().toISOString();

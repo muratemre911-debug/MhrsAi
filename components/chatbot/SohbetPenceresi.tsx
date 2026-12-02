@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { supabaseTarayici } from "@/lib/supabase/client";
 import { tarihSaatTR, yuzdeTR } from "@/lib/utils";
 
@@ -82,10 +83,9 @@ interface Mesaj {
   kart?: Kart;
 }
 
-interface DemoHasta {
-  id: number;
-  ad: string;
-  soyad: string;
+interface KimlikYaniti {
+  giris: boolean;
+  hasta: { id: number; ad: string; soyad: string; kanal: string } | null;
 }
 
 // ── Görünüm sabitleri ────────────────────────────────────────────────────────
@@ -134,24 +134,25 @@ export default function SohbetPenceresi() {
     {
       rol: "asistan",
       icerik:
-        "Merhaba! Şikayetinizi yazın; sizi doğru poliklinik branşına yönlendireyim. Uygun randevuları da hemen buradan alabilirsiniz.",
+        "Merhaba! Şikayetinizi yazın; sizi doğru poliklinik branşına yönlendireyim. Giriş yaparsanız randevuyu da hemen buradan alabilirsiniz.",
     },
   ]);
   const [giris, setGiris] = useState("");
   const [mesgul, setMesgul] = useState(false);
-  const [demoHastalar, setDemoHastalar] = useState<DemoHasta[]>([]);
-  const [seciliHasta, setSeciliHasta] = useState("");
+  const [kimlik, setKimlik] = useState<KimlikYaniti>({ giris: false, hasta: null });
   const [secilenSlotlar, setSecilenSlotlar] = useState<Record<number, number>>({});
   const [rezerveSlotlar, setRezerveSlotlar] = useState<Set<number>>(new Set());
   const kaydirmaRef = useRef<HTMLDivElement>(null);
 
+  const kimligiYenile = () => {
+    fetch("/api/ben")
+      .then((r) => r.json())
+      .then((v: KimlikYaniti) => setKimlik(v))
+      .catch(() => setKimlik({ giris: false, hasta: null }));
+  };
+
   useEffect(() => {
-    supabaseTarayici()
-      .from("hastalar")
-      .select("id, ad, soyad")
-      .order("id")
-      .limit(5)
-      .then(({ data }) => setDemoHastalar((data as DemoHasta[] | null) ?? []));
+    kimligiYenile();
   }, []);
 
   useEffect(() => {
@@ -171,14 +172,13 @@ export default function SohbetPenceresi() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           oturum,
-          ...(seciliHasta ? { hastaId: Number(seciliHasta) } : {}),
           rol,
           nijet,
           icerik: icerik.slice(0, 1000),
         }),
       });
     } catch {
-      // Günlük hatası sohbet akışını bozmaz
+      // Günlük hatası sohbet akışını bozmaz (misafirler kayıtsız triyaj alır)
     }
   }
 
@@ -201,10 +201,7 @@ export default function SohbetPenceresi() {
       const yanit = await fetch("/api/triyaj", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sikayet: metin,
-          ...(seciliHasta ? { hastaId: Number(seciliHasta) } : {}),
-        }),
+        body: JSON.stringify({ sikayet: metin }),
       });
       const veri = (await yanit.json()) as TriyajYaniti;
       if (!yanit.ok) throw new Error(veri.hata ?? "Triyaj başarısız oldu.");
@@ -244,8 +241,9 @@ export default function SohbetPenceresi() {
     const slotId = secilenSlotlar[mesajIndex];
     if (!slotId || mesgul) return;
 
-    if (!seciliHasta) {
-      const uyari = "Randevu alabilmek için üstteki listeden bir demo kimliği seçin.";
+    if (!kimlik.hasta) {
+      const uyari =
+        "Randevu alabilmek için giriş yapmalısınız. Sağ üstteki 'Giriş' bağlantısını kullanabilirsiniz — demo hesapları da orada listeleniyor.";
       await mesajEkle({ rol: "asistan", icerik: uyari });
       void gunlukle("asistan", null, uyari);
       return;
@@ -256,7 +254,7 @@ export default function SohbetPenceresi() {
       const yanit = await fetch("/api/randevu", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hastaId: Number(seciliHasta), slotId, kaynak: "chatbot" }),
+        body: JSON.stringify({ slotId }), // hastaId oturumdan gelir
       });
       const veri = (await yanit.json()) as RandevuOlusturmaYaniti;
       if (!yanit.ok) throw new Error(veri.hata ?? "Randevu alınamadı.");
@@ -271,15 +269,15 @@ export default function SohbetPenceresi() {
   }
 
   async function randevularimiGoster() {
-    if (!seciliHasta) {
-      const uyari = "Randevularınızı görebilmek için bir demo kimliği seçin.";
+    if (!kimlik.hasta) {
+      const uyari = "Randevularınızı görebilmek için giriş yapın (sağ üstteki 'Giriş' bağlantısı).";
       await mesajEkle({ rol: "asistan", icerik: uyari });
       void gunlukle("asistan", null, uyari);
       return;
     }
     setMesgul(true);
     try {
-      const yanit = await fetch(`/api/randevu?hastaId=${seciliHasta}`);
+      const yanit = await fetch("/api/randevu"); // oturum sahibinin randevuları
       const veri = (await yanit.json()) as RandevuListesiYaniti;
       if (!yanit.ok) throw new Error(veri.hata ?? "Randevular alınamadı.");
       await mesajEkle({
@@ -417,33 +415,43 @@ export default function SohbetPenceresi() {
 
   // ── Ana render ──
 
+  async function cikisYap() {
+    await supabaseTarayici().auth.signOut();
+    setKimlik({ giris: false, hasta: null });
+  }
+
   return (
     <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5">
         <span className="text-sm font-semibold text-slate-700">MHRS-AI Asistan</span>
         <div className="flex items-center gap-2">
-          {seciliHasta && (
-            <button
-              onClick={randevularimiGoster}
-              disabled={mesgul}
-              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+          {kimlik.hasta ? (
+            <>
+              <button
+                onClick={randevularimiGoster}
+                disabled={mesgul}
+                className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+              >
+                📋 Randevularım
+              </button>
+              <span className="rounded-lg bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-700">
+                👤 {kimlik.hasta.ad} {kimlik.hasta.soyad}
+              </span>
+              <button
+                onClick={cikisYap}
+                className="rounded-lg px-2 py-1 text-xs text-slate-400 transition hover:text-slate-600"
+              >
+                Çıkış
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/giris"
+              className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-teal-700"
             >
-              📋 Randevularım
-            </button>
+              Giriş / Kayıt
+            </Link>
           )}
-          <select
-            value={seciliHasta}
-            onChange={(olay) => setSeciliHasta(olay.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-600"
-            aria-label="Demo kimliği seçin"
-          >
-            <option value="">👤 Misafir (anonim)</option>
-            {demoHastalar.map((h) => (
-              <option key={h.id} value={String(h.id)}>
-                {h.ad} {h.soyad}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
