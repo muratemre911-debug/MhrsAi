@@ -51,7 +51,9 @@ Tam yığın: **Next.js (App Router) · Supabase (PostgreSQL) · Vercel**.
 | `npm run db:kur` | Şemayı kurar (yoksa) — Management API veya doğrudan Postgres |
 | `npm run db:sifirla` | Şemayı **siler** ve sıfırdan kurar |
 | `npm run sentetik` | Tüm sentetik veriyi yeniden üretir (eskiyi siler) |
+| `npm run egit:no-show` | No-show modelini sentetik geçmişten eğitir → `lib/ai/model/no-show.json` |
 | `npm run test:triyaj` | Modül 2 testleri: DeepSeek yolu + kural ağı + route (8 doğrulama) |
+| `npm run test:randevu` | Modül 3 testleri: tahmin + overbooking + liste (8 doğrulama) |
 
 ## Klasör yapısı
 
@@ -147,7 +149,10 @@ vercel               # veya GitHub'a push edip Vercel'e bağla
 3. ✅ **Modül 2** — AI triyaj: `POST /api/triyaj` çalışıyor
    (DeepSeek-V4.1-Flash JSON modu + kural tabanlı güvenlik ağı; acil tespit,
    acil_uyari bildirimi, 7 günlük boş kapasite raporu — 8/8 test: `npm run test:triyaj`)
-4. Modül 3 — no-show modeli + esnek slot atama
+4. ✅ **Modül 3** — No-show tahmini + akıllı çizelgeleme: `POST /api/randevu`
+   (sıfırdan lojistik regresyon: `npm run egit:no-show` → AUC(test)=0.66,
+   öğrenilen katsayılar üretici süreciyle uyumlu; %60+ riskli randevuda slot
+   overbooking'e açılır [kapasite=2, esnek] — 8/8 test: `npm run test:randevu`)
 5. Modül 4 — chatbot arayüzü + teyit akışı
 6. Modül 5 — iptal → yedek doldurma motoru
 7. Modül 6 — panel grafikleri

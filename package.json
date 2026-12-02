@@ -9,7 +9,9 @@
     "db:kur": "tsx scripts/veritabani-kur.ts",
     "db:sifirla": "tsx scripts/veritabani-kur.ts --sifirla",
     "sentetik": "tsx scripts/sentetik-veri-uret.ts",
-    "test:triyaj": "tsx scripts/triyaj-test.ts"
+    "egit:no-show": "tsx scripts/no-show-egit.ts",
+    "test:triyaj": "tsx scripts/triyaj-test.ts",
+    "test:randevu": "tsx scripts/randevu-test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

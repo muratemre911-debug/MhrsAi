@@ -109,7 +109,22 @@ export type Database = {
           aktif?: boolean;
           olusturuldu?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "poliklinikler_hastane_id_fkey";
+            columns: ["hastane_id"];
+            isOneToOne: false;
+            referencedRelation: "hastaneler";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "poliklinikler_brans_id_fkey";
+            columns: ["brans_id"];
+            isOneToOne: false;
+            referencedRelation: "branslar";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       doktorlar: {
         Row: {
@@ -136,7 +151,15 @@ export type Database = {
           aktif?: boolean;
           olusturuldu?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "doktorlar_poliklinik_id_fkey";
+            columns: ["poliklinik_id"];
+            isOneToOne: false;
+            referencedRelation: "poliklinikler";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       hastalar: {
         Row: {
@@ -214,7 +237,22 @@ export type Database = {
           esnek?: boolean;
           olusturuldu?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "randevu_slotlari_doktor_id_fkey";
+            columns: ["doktor_id"];
+            isOneToOne: false;
+            referencedRelation: "doktorlar";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "randevu_slotlari_poliklinik_id_fkey";
+            columns: ["poliklinik_id"];
+            isOneToOne: false;
+            referencedRelation: "poliklinikler";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       randevular: {
         Row: {
@@ -262,7 +300,36 @@ export type Database = {
           iptal_zamani?: string | null;
           iptal_nedeni?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "randevular_hasta_id_fkey";
+            columns: ["hasta_id"];
+            isOneToOne: false;
+            referencedRelation: "hastalar";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "randevular_slot_id_fkey";
+            columns: ["slot_id"];
+            isOneToOne: false;
+            referencedRelation: "randevu_slotlari";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "randevular_poliklinik_id_fkey";
+            columns: ["poliklinik_id"];
+            isOneToOne: false;
+            referencedRelation: "poliklinikler";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "randevular_doktor_id_fkey";
+            columns: ["doktor_id"];
+            isOneToOne: false;
+            referencedRelation: "doktorlar";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       yedek_liste: {
         Row: {
@@ -304,7 +371,36 @@ export type Database = {
           teklif_bitis_zamani?: string | null;
           kayit_zamani?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "yedek_liste_hasta_id_fkey";
+            columns: ["hasta_id"];
+            isOneToOne: false;
+            referencedRelation: "hastalar";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "yedek_liste_brans_id_fkey";
+            columns: ["brans_id"];
+            isOneToOne: false;
+            referencedRelation: "branslar";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "yedek_liste_hastane_id_fkey";
+            columns: ["hastane_id"];
+            isOneToOne: false;
+            referencedRelation: "hastaneler";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "yedek_liste_teklif_randevu_id_fkey";
+            columns: ["teklif_randevu_id"];
+            isOneToOne: false;
+            referencedRelation: "randevular";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       semptom_analizleri: {
         Row: {
@@ -337,7 +433,22 @@ export type Database = {
           model_adi?: string | null;
           olusturuldu?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "semptom_analizleri_hasta_id_fkey";
+            columns: ["hasta_id"];
+            isOneToOne: false;
+            referencedRelation: "hastalar";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "semptom_analizleri_onerilen_brans_id_fkey";
+            columns: ["onerilen_brans_id"];
+            isOneToOne: false;
+            referencedRelation: "branslar";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       bildirimler: {
         Row: {
@@ -373,7 +484,22 @@ export type Database = {
           gonderim_zamani?: string;
           yanit_zamani?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "bildirimler_hasta_id_fkey";
+            columns: ["hasta_id"];
+            isOneToOne: false;
+            referencedRelation: "hastalar";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bildirimler_ilgili_randevu_id_fkey";
+            columns: ["ilgili_randevu_id"];
+            isOneToOne: false;
+            referencedRelation: "randevular";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       sohbet_mesajlari: {
         Row: {
@@ -403,7 +529,15 @@ export type Database = {
           icerik?: string;
           olusturuldu?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "sohbet_mesajlari_hasta_id_fkey";
+            columns: ["hasta_id"];
+            isOneToOne: false;
+            referencedRelation: "hastalar";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {
