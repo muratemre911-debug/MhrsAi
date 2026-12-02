@@ -56,6 +56,7 @@ Tam yığın: **Next.js (App Router) · Supabase (PostgreSQL) · Vercel**.
 | `npm run test:randevu` | Modül 3 testleri: tahmin + overbooking + liste (8 doğrulama) |
 | `npm run test:sohbet` | Modül 4 testleri: sohbet akışı + cron teyiti + Evet/İptal (19 doğrulama) |
 | `npm run test:yedek` | Modül 5 testleri: iptal → sıralı teklif → ilk onay kazanan (21 doğrulama) |
+| `npm run test:panel` | Modül 6 testleri: istatistik paketi + HTTP ucu (11 doğrulama) |
 
 ## Klasör yapısı
 
@@ -165,7 +166,15 @@ vercel               # veya GitHub'a push edip Vercel'e bağla
    FIFO ile sıralanır, ilk onaylayana randevu atanır ['yedek_sistem' kaynağı —
    Modül 6 metriği beslenir]; ret eden sıraya geri döner; cron güvenlik ağı —
    21/21 test: `npm run test:yedek`)
-7. Modül 6 — panel grafikleri
+7. ✅ **Modül 6** — Yönetim paneli canlı
+   (`/panel` + `GET /api/istatistik` tek kaynaktan beslenir: **kurtarılan randevu
+   sayısı** [spesifikasyon metriği], aylık trend grafiği, no-show oranları,
+   triyaj aciliyet dağılımı, teyit yanıtları, model katsayıları — 11/11 test:
+   `npm run test:panel`)
+
+**Proje tamamlandı:** 6 modülün tümü uçtan uca çalışıyor; toplam **67 doğrulama**
+(8 triyaj + 8 randevu + 19 sohbet + 21 yedek + 11 panel) gerçek Supabase +
+DeepSeek üzerinde koşuyor.
 
 ## AI sağlayıcı: DeepSeek
 

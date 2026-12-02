@@ -57,3 +57,16 @@ export function noShowOlasiligiHesapla(o: NoShowOzellikleri): number {
 export function overbookingKarari(olasilik: number): boolean {
   return olasilik >= OVERBOOKING_ESIGI;
 }
+
+/**
+ * Standartlaştırılmış uzaydaki ağırlıkları HAM (özgün) özellik uzayına çevirir.
+ * Modül 6 panelinde "model gerçek süreci geri kazandı mı" gösterimi için.
+ */
+export function hamKatsayilar(): { sabit: number; w: number[] } {
+  const { mu, sigma } = MODEL.normalizasyon;
+  const { b, w } = MODEL.agirliklar;
+  const hamW = w.map((wj, j) => Math.round((wj / sigma[j]) * 1000) / 1000);
+  const hamB =
+    Math.round((b - w.reduce((t, wj, j) => t + (wj * mu[j]) / sigma[j], 0)) * 1000) / 1000;
+  return { sabit: hamB, w: hamW };
+}
