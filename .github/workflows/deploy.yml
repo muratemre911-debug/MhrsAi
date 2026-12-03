@@ -1,0 +1,47 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# MHRS-AI · Her push → canlı dağıtım
+#
+# Ne yapar?
+#   main'e her push'ta: derleme denetimi (npm run build) → Vercel üretim
+#   dağıtımı (resmî CI deseni: VERCEL_TOKEN + ORG/PROJECT kimlikleri).
+#   Böylece "git push" = canlı; ayrı dağıtım komutu gerekmez.
+#
+# Gerekli GitHub Secrets:
+#   VERCEL_TOKEN (Vercel access token — scripts/github-secret-ekle.ts ile kurulur)
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: Canlı Dağıt (push → production)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # manuel tetikleme
+
+concurrency:
+  group: canli-dagitim
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: Node hazırla
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Bağımlılıklar
+        run: npm ci
+
+      - name: Derleme denetimi (canlıya sağlam yapı gitmesin)
+        run: npm run build
+
+      - name: Vercel'e üretim dağıtımı
+        run: npx vercel@latest deploy --prod --yes --token ${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: team_aCPBTKIkhya0opM0U81Nlwla
+          VERCEL_PROJECT_ID: prj_raQ9j369EtQAJIRzUyEHaDoRTIlB

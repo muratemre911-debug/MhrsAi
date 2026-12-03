@@ -185,12 +185,14 @@ Vercel dağıtım şablonu, demo hesapları, haftalık model yeniden eğitimi
 | **Üretim URL** | https://mhrs-ai.vercel.app |
 | **Vercel projesi** | `mhrs-ai` (Hobby) |
 | **Cron'lar** | hatırlatma 10:30 UTC · yedek-doldur 10:40 UTC (günlük) |
+| **Otomatik dağıtım** | main'e her push canliya (`.github/workflows/deploy.yml`) |
 | **Demo giriş** | `ahmet@mhrs-demo.local` / `Demo1234!` (diğerleri: fatma@, demo5@, demo6@) |
 
-> Not: GitHub Actions model commit'leri `mhrs-ai-bot` kimliğiyle gelir; CLI
-> dağıtımlarında takım ayarındaki "Commit Author Protection" bu kimliği
-> engelleyebiliyorsa, önceki adım gibi kullanıcı kimliğinde bir commit ile
-> dağıtın (`git commit --allow-empty -m "deploy"` yeterli).
+> Dağıtım zinciri: `git push` → derleme denetimi → Vercel `--prod`. Model
+> yeniden eğitimi de değiştiğinde aynı zinciri kendisi tetikler (kullanıcı
+> kimliğiyle commit → otomatik dağıtım). İleride GitHub↔Vercel resmî Git
+> entegrasyonunu dashboard'dan bağlarsanız `deploy.yml` gereksizleşir (o zaman
+> silebilirsiniz).
 
 ## Kimlik Doğrulama (üretim modu)
 

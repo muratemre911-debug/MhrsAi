@@ -47,6 +47,10 @@ async function main() {
 
   // 2. Değerleri mühürle + gönder
   const degerler = envOkuma();
+  // CI dağıtımı için Vercel token (ortamdan, .env.local'a YAZMA)
+  if (process.env.VERCEL_TOKEN) {
+    degerler.VERCEL_TOKEN = process.env.VERCEL_TOKEN;
+  }
   for (const [ad, deger] of Object.entries(degerler)) {
     const muhur = sodium.crypto_box_seal(
       Buffer.from(deger, "utf8"),

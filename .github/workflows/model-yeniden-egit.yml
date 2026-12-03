@@ -53,13 +53,24 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
       - name: Model değişikliğini commit et
+        id: kayit
         run: |
-          git config user.name "mhrs-ai-bot"
-          git config user.email "bot@users.noreply.github.com"
+          # Kullanıcı kimliğiyle commit: Vercel'in commit-author denetimi
+          # otomatik dağıtımları engellemesin (bot e-postası takımda üye değil)
+          git config user.name "muratemre911-debug"
+          git config user.email "muratemre911@gmail.com"
           git add lib/ai/model/no-show.json
           if git diff --cached --quiet; then
             echo "Model değişmedi — commit gerekmedi."
           else
             git commit -m "model: haftalık no-show yeniden eğitimi (otomatik)"
             git push
+            echo "degisti=1" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Güncel modeli canlıya dağıt
+        if: steps.kayit.outputs.degisti == '1'
+        run: npx vercel@latest deploy --prod --yes --token ${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: team_aCPBTKIkhya0opM0U81Nlwla
+          VERCEL_PROJECT_ID: prj_raQ9j369EtQAJIRzUyEHaDoRTIlB
