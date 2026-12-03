@@ -178,6 +178,20 @@ kimlik doğrulama (Supabase Auth + RLS) altında yeşil. Üretim paketi hazır:
 Vercel dağıtım şablonu, demo hesapları, haftalık model yeniden eğitimi
 (GitHub Actions) ve kanal-webhook güvenlik modeli.
 
+## Canlı Dağıtım
+
+| | |
+|---|---|
+| **Üretim URL** | https://mhrs-ai.vercel.app |
+| **Vercel projesi** | `mhrs-ai` (Hobby) |
+| **Cron'lar** | hatırlatma 10:30 UTC · yedek-doldur 10:40 UTC (günlük) |
+| **Demo giriş** | `ahmet@mhrs-demo.local` / `Demo1234!` (diğerleri: fatma@, demo5@, demo6@) |
+
+> Not: GitHub Actions model commit'leri `mhrs-ai-bot` kimliğiyle gelir; CLI
+> dağıtımlarında takım ayarındaki "Commit Author Protection" bu kimliği
+> engelleyebiliyorsa, önceki adım gibi kullanıcı kimliğinde bir commit ile
+> dağıtın (`git commit --allow-empty -m "deploy"` yeterli).
+
 ## Kimlik Doğrulama (üretim modu)
 
 Demo RLS politikaları **KAPALI** (migration `0004_auth_rls`): anonim ziyaretçi
